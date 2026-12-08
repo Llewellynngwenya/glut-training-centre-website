@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Staff Accounts — Glut CMS</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-logo"><h1>Glut CMS</h1><p>Content Management</p></div>
+  <nav>
+    <a href="dashboard.html">🏠 Dashboard</a>
+    <a href="blog.html">📝 Blog Posts</a>
+    <a href="vacancies.html">💼 Vacancies</a>
+    <a href="export.html">🔄 Export HTML</a>
+    <a href="staff.html" class="active">👥 Staff Accounts</a>
+    <a href="../main/index.html" target="_blank">🌐 View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span>Logged in as <strong id="logged-user"></strong></span>
+    <button onclick="logout()">Logout →</button>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="page-header">
+    <h1>👥 Staff Accounts</h1>
+    <p>Add staff who can log into the CMS and manage content.</p>
+  </div>
+
+  <div class="staff-grid" style="margin-bottom:25px;">
+    <!-- Add Staff -->
+    <div class="form-card" style="margin-bottom:0;">
+      <h2>➕ Add Staff Account</h2>
+      <div class="form-row">
+        <label>Username</label>
+        <input type="text" id="new-username" placeholder="e.g. trainer_jane">
+      </div>
+      <div class="form-row">
+        <label>Password</label>
+        <input type="password" id="new-password" placeholder="Min 6 characters">
+      </div>
+      <div class="form-row">
+        <label>Role</label>
+        <select id="new-role">
+          <option value="staff">Staff (Blog &amp; Vacancies)</option>
+          <option value="admin">Admin (Full Access)</option>
+        </select>
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary" onclick="addStaffAccount()">Create Account</button>
+      </div>
+    </div>
+
+    <!-- Change Own Password -->
+    <div class="form-card" style="margin-bottom:0;">
+      <h2>🔑 Change Your Password</h2>
+      <div class="form-row">
+        <label>Current Password</label>
+        <input type="password" id="old-pass" placeholder="Enter current password">
+      </div>
+      <div class="form-row">
+        <label>New Password</label>
+        <input type="password" id="new-pass" placeholder="Min 6 characters">
+      </div>
+      <div class="form-row">
+        <label>Confirm New Password</label>
+        <input type="password" id="confirm-pass" placeholder="Repeat new password">
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary" onclick="changePassword()">Update Password</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Staff List -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2>All Staff Accounts (<span id="staff-count">0</span>)</h2>
+    </div>
+    <div class="posts-list" id="staff-list"></div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="admin-shared.js"></script>
+<script>
+  const session = requireAuth();
+  // Admin only
+  if (session.role !== 'admin') { window.location.href = 'dashboard.html'; }
+  document.getElementById('logged-user').textContent = session.username;
+
+  renderStaff();
+
+  function renderStaff() {
+    const staff = getStaff();
+    document.getElementById('staff-count').textContent = staff.length;
+    const container = document.getElementById('staff-list');
+    if (!staff.length) {
+      container.innerHTML = '<p style="text-align:center;color:#aaa;padding:30px;">No staff accounts.</p>';
+      return;
+    }
+    container.innerHTML = staff.map(s => `
+      <div class="post-item">
+        <div>
+          <div class="post-title">${escHtml(s.username)} ${s.username===session.username?'<span style="color:#05BFDB;font-size:13px;">(you)</span>':''}</div>
+          <div class="post-meta">
+            <span class="badge ${s.role==='admin'?'blue':'gray'}">${s.role.charAt(0).toUpperCase()+s.role.slice(1)}</span>
+          </div>
+        </div>
+        <div class="post-actions">
+          ${s.username !== session.username
+            ? `<button class="btn-danger" onclick="removeStaff('${escHtml(s.username)}')">Remove</button>`
+            : '<span style="font-size:13px;color:#aaa;">Cannot remove self</span>'}
+        </div>
+      </div>`).join('');
+  }
+
+  function addStaffAccount() {
+    const username = document.getElementById('new-username').value.trim();
+    const password = document.getElementById('new-password').value;
+    const role     = document.getElementById('new-role').value;
+
+    if (!username) { showToast('Username is required.','error'); return; }
+    if (password.length < 6) { showToast('Password must be at least 6 characters.','error'); return; }
+
+    const staff = getStaff();
+    if (staff.find(s => s.username === username)) { showToast('Username already exists.','error'); return; }
+
+    staff.push({ username, password, role });
+    localStorage.setItem('glut_staff', JSON.stringify(staff));
+
+    document.getElementById('new-username').value = '';
+    document.getElementById('new-password').value = '';
+    showToast('✅ Staff account created for ' + username);
+    renderStaff();
+  }
+
+  function removeStaff(username) {
+    if (!confirm(`Remove staff account "${username}"? This cannot be undone.`)) return;
+    const staff = getStaff().filter(s => s.username !== username);
+    localStorage.setItem('glut_staff', JSON.stringify(staff));
+    showToast('Staff account removed.');
+    renderStaff();
+  }
+
+  function changePassword() {
+    const oldPass  = document.getElementById('old-pass').value;
+    const newPass  = document.getElementById('new-pass').value;
+    const confirm  = document.getElementById('confirm-pass').value;
+
+    const staff = getStaff();
+    const me = staff.find(s => s.username === session.username);
+
+    if (!me || me.password !== oldPass) { showToast('Current password is incorrect.','error'); return; }
+    if (newPass.length < 6) { showToast('New password must be at least 6 characters.','error'); return; }
+    if (newPass !== confirm) { showToast('Passwords do not match.','error'); return; }
+
+    me.password = newPass;
+    localStorage.setItem('glut_staff', JSON.stringify(staff));
+    document.getElementById('old-pass').value = '';
+    document.getElementById('new-pass').value = '';
+    document.getElementById('confirm-pass').value = '';
+    showToast('✅ Password changed successfully!');
+  }
+
+  function escHtml(str) {
+    return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>

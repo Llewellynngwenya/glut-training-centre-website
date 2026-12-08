@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Export HTML — Glut CMS</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-logo"><h1>Glut CMS</h1><p>Content Management</p></div>
+  <nav>
+    <a href="dashboard.html">🏠 Dashboard</a>
+    <a href="blog.html">📝 Blog Posts</a>
+    <a href="vacancies.html">💼 Vacancies</a>
+    <a href="export.html" class="active">🔄 Export HTML</a>
+    <a href="staff.html" id="staff-link">👥 Staff Accounts</a>
+    <a href="../main/index.html" target="_blank">🌐 View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span>Logged in as <strong id="logged-user"></strong></span>
+    <button onclick="logout()">Logout →</button>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="page-header">
+    <h1>🔄 Export to HTML</h1>
+    <p>Generate updated HTML files from your content, then replace the files on your website.</p>
+  </div>
+
+  <div class="export-grid" style="margin-bottom:25px;">
+    <div class="export-card">
+      <span class="icon">📝</span>
+      <h3>Export Blog</h3>
+      <p>Downloads a new <strong>blog.html</strong> file built from all your published blog posts. Replace the old file on your server.</p>
+      <div id="blog-stats" style="margin-bottom:16px;font-size:13px;color:#607D8B;"></div>
+      <button class="btn-export blog" onclick="doBlogExport()">⬇️ Download blog.html</button>
+    </div>
+    <div class="export-card">
+      <span class="icon">💼</span>
+      <h3>Export Vacancies</h3>
+      <p>Downloads a new <strong>vacancies.html</strong> file built from all your active job listings and internships.</p>
+      <div id="vac-stats" style="margin-bottom:16px;font-size:13px;color:#607D8B;"></div>
+      <button class="btn-export vac" onclick="doVacExport()">⬇️ Download vacancies.html</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header"><h2>ℹ️ How to Use</h2></div>
+    <ol style="line-height:2.2;color:#555;font-size:15px;padding-left:22px;padding-top:6px;">
+      <li>Write blog posts in <strong>Blog Posts</strong> and mark them as Published.</li>
+      <li>Post vacancies in <strong>Vacancies</strong> and mark them as Active.</li>
+      <li>Come here and click <strong>Download</strong> to get the updated HTML file.</li>
+      <li>Upload the downloaded file to your web server, replacing the old one — done! 🎉</li>
+    </ol>
+    <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:14px 18px;margin-top:18px;font-size:14px;color:#9a3412;">
+      ⚠️ <strong>Note:</strong> Because this is a pure HTML admin (no server-side PHP), the files are downloaded to your computer. You then upload them manually to your hosting server via FTP, cPanel, or your file manager.
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="admin-shared.js"></script>
+<script>
+  const session = requireAuth();
+  document.getElementById('logged-user').textContent = session.username;
+  if (session.role !== 'admin') document.getElementById('staff-link').style.display = 'none';
+
+  // Show counts
+  const blogs = getBlogs();
+  const vacancies = getVacancies();
+  document.getElementById('blog-stats').textContent =
+    `${blogs.filter(b=>b.published).length} published post(s) of ${blogs.length} total`;
+  document.getElementById('vac-stats').textContent =
+    `${vacancies.filter(v=>v.active).length} active listing(s) of ${vacancies.length} total`;
+
+  function doBlogExport() {
+    exportBlog();
+    showToast('✅ blog.html downloaded! Upload it to your server.');
+  }
+
+  function doVacExport() {
+    exportVacancies();
+    showToast('✅ vacancies.html downloaded! Upload it to your server.');
+  }
+</script>
+</body>
+</html>

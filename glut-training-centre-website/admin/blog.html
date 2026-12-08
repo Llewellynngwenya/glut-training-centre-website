@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Blog Posts — Glut CMS</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-logo"><h1>Glut CMS</h1><p>Content Management</p></div>
+  <nav>
+    <a href="dashboard.html">🏠 Dashboard</a>
+    <a href="blog.html" class="active">📝 Blog Posts</a>
+    <a href="vacancies.html">💼 Vacancies</a>
+    <a href="export.html">🔄 Export HTML</a>
+    <a href="staff.html" id="staff-link">👥 Staff Accounts</a>
+    <a href="../main/index.html" target="_blank">🌐 View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span>Logged in as <strong id="logged-user"></strong></span>
+    <button onclick="logout()">Logout →</button>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="page-header">
+    <h1>📝 Blog Posts</h1>
+    <p>Create and manage blog articles shown on the website.</p>
+  </div>
+
+  <div id="alert" class="alert"></div>
+
+  <!-- Form (shown when new/edit) -->
+  <div class="form-card" id="post-form" style="display:none;">
+    <h2 id="form-title">✍️ New Blog Post</h2>
+    <input type="hidden" id="edit-id">
+
+    <div class="form-row">
+      <label>Post Title *</label>
+      <input type="text" id="f-title" placeholder="e.g. Top 5 Computer Skills Every Student Needs">
+    </div>
+    <div class="form-row">
+      <label>Content / Body *</label>
+      <textarea id="f-body" placeholder="Write your blog post content here..."></textarea>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>Author Name</label>
+        <input type="text" id="f-author" placeholder="e.g. Staff">
+      </div>
+      <div class="form-row">
+        <label>Image URL or Filename</label>
+        <input type="text" id="f-image" placeholder="e.g. ../img/training.jpeg">
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="checkbox-row">
+        <input type="checkbox" id="f-published" checked>
+        Publish this post (visible on website)
+      </label>
+    </div>
+    <div class="form-actions">
+      <button class="btn-primary" onclick="savePost()">💾 Save Post</button>
+      <button class="btn-secondary" onclick="closeForm()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- New post button (when form hidden) -->
+  <div id="new-btn-row" style="margin-bottom:20px;">
+    <button class="action-btn blue" onclick="showNewForm()">✍️ New Blog Post</button>
+  </div>
+
+  <!-- Posts list -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2>All Blog Posts (<span id="post-count">0</span>)</h2>
+    </div>
+    <div class="posts-list" id="posts-list">
+      <p style="text-align:center;color:#aaa;padding:30px;">No blog posts yet. Create your first post above!</p>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="admin-shared.js"></script>
+<script>
+  const session = requireAuth();
+  document.getElementById('logged-user').textContent = session.username;
+  if (session.role !== 'admin') document.getElementById('staff-link').style.display = 'none';
+
+  // Auto-open form if ?new=1 or ?edit=ID
+  const params = new URLSearchParams(location.search);
+  if (params.get('new')) showNewForm();
+  if (params.get('edit')) {
+    const id = parseInt(params.get('edit'));
+    const post = getBlogs().find(b => b.id === id);
+    if (post) editPost(post);
+  }
+
+  renderList();
+
+  function renderList() {
+    const blogs = getBlogs();
+    document.getElementById('post-count').textContent = blogs.length;
+    const container = document.getElementById('posts-list');
+    if (!blogs.length) {
+      container.innerHTML = '<p style="text-align:center;color:#aaa;padding:30px;">No blog posts yet. Create your first post above!</p>';
+      return;
+    }
+    container.innerHTML = blogs.map(b => `
+      <div class="post-item ${b.published?'':'inactive'}">
+        <div style="flex:1;min-width:0;">
+          <div class="post-title">${escHtml(b.title)}</div>
+          <div class="post-meta">
+            <span>By ${escHtml(b.author||'Staff')}</span>
+            <span>${b.created}</span>
+            <span class="badge ${b.published?'green':'gray'}">${b.published?'✅ Published':'⏸ Draft'}</span>
+          </div>
+        </div>
+        <div class="post-actions">
+          <button class="btn-sm" onclick="editPostById(${b.id})">Edit</button>
+          <button class="btn-secondary" style="padding:7px 14px;font-size:13px;" onclick="togglePost(${b.id})">
+            ${b.published?'Unpublish':'Publish'}
+          </button>
+          <button class="btn-danger" onclick="removePost(${b.id})">Delete</button>
+        </div>
+      </div>`).join('');
+  }
+
+  function showNewForm() {
+    document.getElementById('form-title').textContent = '✍️ New Blog Post';
+    document.getElementById('edit-id').value = '';
+    document.getElementById('f-title').value = '';
+    document.getElementById('f-body').value = '';
+    document.getElementById('f-author').value = session.username;
+    document.getElementById('f-image').value = '';
+    document.getElementById('f-published').checked = true;
+    document.getElementById('post-form').style.display = 'block';
+    document.getElementById('new-btn-row').style.display = 'none';
+    document.getElementById('post-form').scrollIntoView({behavior:'smooth'});
+  }
+
+  function editPost(post) {
+    document.getElementById('form-title').textContent = '✏️ Edit Blog Post';
+    document.getElementById('edit-id').value = post.id;
+    document.getElementById('f-title').value = post.title;
+    document.getElementById('f-body').value = post.body;
+    document.getElementById('f-author').value = post.author || '';
+    document.getElementById('f-image').value = post.image || '';
+    document.getElementById('f-published').checked = !!post.published;
+    document.getElementById('post-form').style.display = 'block';
+    document.getElementById('new-btn-row').style.display = 'none';
+    document.getElementById('post-form').scrollIntoView({behavior:'smooth'});
+  }
+
+  function editPostById(id) {
+    const post = getBlogs().find(b => b.id === id);
+    if (post) editPost(post);
+  }
+
+  function closeForm() {
+    document.getElementById('post-form').style.display = 'none';
+    document.getElementById('new-btn-row').style.display = 'block';
+    history.replaceState({}, '', 'blog.html');
+  }
+
+  function savePost() {
+    const title = document.getElementById('f-title').value.trim();
+    const body  = document.getElementById('f-body').value.trim();
+    if (!title || !body) { showToast('Title and body are required.','error'); return; }
+
+    const data = {
+      title,
+      body,
+      author:    document.getElementById('f-author').value.trim() || session.username,
+      image:     document.getElementById('f-image').value.trim(),
+      published: document.getElementById('f-published').checked
+    };
+
+    const editId = parseInt(document.getElementById('edit-id').value);
+    if (editId) {
+      updateBlog(editId, data);
+      showToast('✅ Blog post updated!');
+    } else {
+      addBlog(data);
+      showToast('✅ Blog post created!');
+    }
+    closeForm();
+    renderList();
+  }
+
+  function togglePost(id) {
+    const post = getBlogs().find(b => b.id === id);
+    if (post) { updateBlog(id, { published: !post.published }); renderList(); }
+  }
+
+  function removePost(id) {
+    if (confirm('Delete this blog post? This cannot be undone.')) {
+      deleteBlog(id); renderList(); showToast('Post deleted.');
+    }
+  }
+
+  function escHtml(str) {
+    return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>

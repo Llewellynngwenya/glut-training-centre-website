@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Vacancies — Glut CMS</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-logo"><h1>Glut CMS</h1><p>Content Management</p></div>
+  <nav>
+    <a href="dashboard.html">🏠 Dashboard</a>
+    <a href="blog.html">📝 Blog Posts</a>
+    <a href="vacancies.html" class="active">💼 Vacancies</a>
+    <a href="export.html">🔄 Export HTML</a>
+    <a href="staff.html" id="staff-link">👥 Staff Accounts</a>
+    <a href="../main/index.html" target="_blank">🌐 View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span>Logged in as <strong id="logged-user"></strong></span>
+    <button onclick="logout()">Logout →</button>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="page-header">
+    <h1>💼 Vacancies</h1>
+    <p>Post and manage job openings and internship opportunities.</p>
+  </div>
+
+  <!-- Form -->
+  <div class="form-card" id="vac-form" style="display:none;">
+    <h2 id="form-title">➕ Post New Vacancy</h2>
+    <input type="hidden" id="edit-id">
+
+    <div class="form-row">
+      <label>Job Title *</label>
+      <input type="text" id="f-title" placeholder="e.g. Computer Trainer">
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>Type</label>
+        <select id="f-type">
+          <option>Job</option>
+          <option>Internship</option>
+          <option>Part-time</option>
+          <option>Volunteer</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Location</label>
+        <input type="text" id="f-location" placeholder="e.g. Limpopo" value="Limpopo">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Description *</label>
+      <textarea id="f-desc" placeholder="Describe the role and responsibilities..."></textarea>
+    </div>
+    <div class="form-row">
+      <label>Requirements (one per line)</label>
+      <textarea id="f-reqs" style="min-height:100px;" placeholder="Computer training experience&#10;Good communication skills&#10;Microsoft Office knowledge"></textarea>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>Duration (internships)</label>
+        <input type="text" id="f-duration" placeholder="e.g. 3 – 6 Months">
+      </div>
+      <div class="form-row">
+        <label>Apply Email</label>
+        <input type="email" id="f-email" placeholder="info@gluttraining.co.za" value="info@gluttraining.co.za">
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="checkbox-row">
+        <input type="checkbox" id="f-active" checked>
+        Active (show on website)
+      </label>
+    </div>
+    <div class="form-actions">
+      <button class="btn-primary" onclick="saveVac()">💾 Save Vacancy</button>
+      <button class="btn-secondary" onclick="closeForm()">Cancel</button>
+    </div>
+  </div>
+
+  <div id="new-btn-row" style="margin-bottom:20px;">
+    <button class="action-btn blue" onclick="showNewForm()">➕ Post New Vacancy</button>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <h2>All Vacancies (<span id="vac-count">0</span>)</h2>
+    </div>
+    <div class="posts-list" id="vac-list">
+      <p style="text-align:center;color:#aaa;padding:30px;">No vacancies yet. Post your first vacancy above!</p>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="admin-shared.js"></script>
+<script>
+  const session = requireAuth();
+  document.getElementById('logged-user').textContent = session.username;
+  if (session.role !== 'admin') document.getElementById('staff-link').style.display = 'none';
+
+  const params = new URLSearchParams(location.search);
+  if (params.get('new')) showNewForm();
+  if (params.get('edit')) {
+    const id = parseInt(params.get('edit'));
+    const v = getVacancies().find(v => v.id === id);
+    if (v) editVac(v);
+  }
+
+  renderList();
+
+  function renderList() {
+    const vacancies = getVacancies();
+    document.getElementById('vac-count').textContent = vacancies.length;
+    const container = document.getElementById('vac-list');
+    if (!vacancies.length) {
+      container.innerHTML = '<p style="text-align:center;color:#aaa;padding:30px;">No vacancies yet. Post your first vacancy above!</p>';
+      return;
+    }
+    container.innerHTML = vacancies.map(v => `
+      <div class="post-item ${v.active?'':'inactive'}">
+        <div style="flex:1;min-width:0;">
+          <div class="post-title">${escHtml(v.title)}</div>
+          <div class="post-meta">
+            <span class="badge blue">${escHtml(v.type)}</span>
+            <span>📍 ${escHtml(v.location||'Limpopo')}</span>
+            <span>${v.created}</span>
+            <span class="badge ${v.active?'green':'gray'}">${v.active?'✅ Active':'⏸ Inactive'}</span>
+          </div>
+        </div>
+        <div class="post-actions">
+          <button class="btn-sm" onclick="editVacById(${v.id})">Edit</button>
+          <button class="btn-secondary" style="padding:7px 14px;font-size:13px;" onclick="toggleVac(${v.id})">
+            ${v.active?'Deactivate':'Activate'}
+          </button>
+          <button class="btn-danger" onclick="removeVac(${v.id})">Delete</button>
+        </div>
+      </div>`).join('');
+  }
+
+  function showNewForm() {
+    document.getElementById('form-title').textContent = '➕ Post New Vacancy';
+    document.getElementById('edit-id').value = '';
+    document.getElementById('f-title').value = '';
+    document.getElementById('f-type').value = 'Job';
+    document.getElementById('f-location').value = 'Limpopo';
+    document.getElementById('f-desc').value = '';
+    document.getElementById('f-reqs').value = '';
+    document.getElementById('f-duration').value = '';
+    document.getElementById('f-email').value = 'info@gluttraining.co.za';
+    document.getElementById('f-active').checked = true;
+    document.getElementById('vac-form').style.display = 'block';
+    document.getElementById('new-btn-row').style.display = 'none';
+    document.getElementById('vac-form').scrollIntoView({behavior:'smooth'});
+  }
+
+  function editVac(v) {
+    document.getElementById('form-title').textContent = '✏️ Edit Vacancy';
+    document.getElementById('edit-id').value = v.id;
+    document.getElementById('f-title').value = v.title;
+    document.getElementById('f-type').value = v.type || 'Job';
+    document.getElementById('f-location').value = v.location || 'Limpopo';
+    document.getElementById('f-desc').value = v.description;
+    document.getElementById('f-reqs').value = v.requirements || '';
+    document.getElementById('f-duration').value = v.duration || '';
+    document.getElementById('f-email').value = v.email || 'info@gluttraining.co.za';
+    document.getElementById('f-active').checked = !!v.active;
+    document.getElementById('vac-form').style.display = 'block';
+    document.getElementById('new-btn-row').style.display = 'none';
+    document.getElementById('vac-form').scrollIntoView({behavior:'smooth'});
+  }
+
+  function editVacById(id) {
+    const v = getVacancies().find(v => v.id === id);
+    if (v) editVac(v);
+  }
+
+  function closeForm() {
+    document.getElementById('vac-form').style.display = 'none';
+    document.getElementById('new-btn-row').style.display = 'block';
+    history.replaceState({}, '', 'vacancies.html');
+  }
+
+  function saveVac() {
+    const title = document.getElementById('f-title').value.trim();
+    const desc  = document.getElementById('f-desc').value.trim();
+    if (!title || !desc) { showToast('Title and description are required.','error'); return; }
+
+    const data = {
+      title,
+      type:         document.getElementById('f-type').value,
+      location:     document.getElementById('f-location').value.trim() || 'Limpopo',
+      description:  desc,
+      requirements: document.getElementById('f-reqs').value.trim(),
+      duration:     document.getElementById('f-duration').value.trim(),
+      email:        document.getElementById('f-email').value.trim() || 'info@gluttraining.co.za',
+      active:       document.getElementById('f-active').checked
+    };
+
+    const editId = parseInt(document.getElementById('edit-id').value);
+    if (editId) { updateVacancy(editId, data); showToast('✅ Vacancy updated!'); }
+    else        { addVacancy(data);            showToast('✅ Vacancy posted!');  }
+
+    closeForm();
+    renderList();
+  }
+
+  function toggleVac(id) {
+    const v = getVacancies().find(v => v.id === id);
+    if (v) { updateVacancy(id, { active: !v.active }); renderList(); }
+  }
+
+  function removeVac(id) {
+    if (confirm('Delete this vacancy? This cannot be undone.')) {
+      deleteVacancy(id); renderList(); showToast('Vacancy deleted.');
+    }
+  }
+
+  function escHtml(str) {
+    return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>

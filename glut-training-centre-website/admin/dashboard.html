@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Dashboard — Glut CMS</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <h1>Glut CMS</h1>
+    <p>Content Management</p>
+  </div>
+  <nav>
+    <a href="dashboard.html" class="active">🏠 Dashboard</a>
+    <a href="blog.html">📝 Blog Posts</a>
+    <a href="vacancies.html">💼 Vacancies</a>
+    <a href="export.html">🔄 Export HTML</a>
+    <a href="staff.html" id="staff-link">👥 Staff Accounts</a>
+    <a href="../main/index.html" target="_blank">🌐 View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span>Logged in as <strong id="logged-user"></strong></span>
+    <button onclick="logout()">Logout →</button>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="page-header">
+    <h1>👋 Welcome back, <span id="welcome-name"></span></h1>
+    <p>Manage your blog posts, vacancies, and site content from here.</p>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <span class="stat-icon">📝</span>
+      <div>
+        <div class="stat-num" id="blog-count">0</div>
+        <div class="stat-label">Published Posts</div>
+      </div>
+    </div>
+    <div class="stat-card teal">
+      <span class="stat-icon">💼</span>
+      <div>
+        <div class="stat-num" id="vac-count">0</div>
+        <div class="stat-label">Active Vacancies</div>
+      </div>
+    </div>
+    <div class="stat-card gray">
+      <span class="stat-icon">👤</span>
+      <div>
+        <div class="stat-num" id="role-label" style="font-size:16px;margin-top:4px;"></div>
+        <div class="stat-label">Your Role</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="quick-actions">
+    <h2>Quick Actions</h2>
+    <div class="actions-row">
+      <a href="blog.html?new=1" class="action-btn blue">✍️ New Blog Post</a>
+      <a href="vacancies.html?new=1" class="action-btn teal">➕ Post Vacancy</a>
+      <a href="export.html" class="action-btn gray">🔄 Export HTML</a>
+      <a href="../main/blog.html" class="action-btn gray" target="_blank">🔗 Live Blog</a>
+      <a href="../main/vacancies.html" class="action-btn gray" target="_blank">🔗 Live Vacancies</a>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-header">
+        <h2>Recent Blog Posts</h2>
+        <a href="blog.html" class="btn-sm">View All</a>
+      </div>
+      <table class="table">
+        <thead><tr><th>Title</th><th>Status</th><th>Date</th></tr></thead>
+        <tbody id="blog-table"><tr class="empty-row"><td colspan="3">No posts yet</td></tr></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <h2>Recent Vacancies</h2>
+        <a href="vacancies.html" class="btn-sm">View All</a>
+      </div>
+      <table class="table">
+        <thead><tr><th>Title</th><th>Type</th><th>Status</th></tr></thead>
+        <tbody id="vac-table"><tr class="empty-row"><td colspan="3">No vacancies yet</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="admin-shared.js"></script>
+<script>
+  const session = requireAuth();
+  document.getElementById('logged-user').textContent = session.username;
+  document.getElementById('welcome-name').textContent = session.username;
+  document.getElementById('role-label').textContent = session.role.charAt(0).toUpperCase() + session.role.slice(1);
+  if (session.role !== 'admin') document.getElementById('staff-link').style.display = 'none';
+
+  // Stats
+  const blogs = getBlogs();
+  const vacancies = getVacancies();
+  document.getElementById('blog-count').textContent = blogs.filter(b => b.published).length;
+  document.getElementById('vac-count').textContent = vacancies.filter(v => v.active).length;
+
+  // Recent blogs table
+  const bt = document.getElementById('blog-table');
+  if (blogs.length) {
+    bt.innerHTML = blogs.slice(0,5).map(b => `
+      <tr>
+        <td><a href="blog.html?edit=${b.id}" style="color:#0A4D68;font-weight:700;text-decoration:none;">${b.title.substring(0,32)}...</a></td>
+        <td><span class="badge ${b.published?'green':'gray'}">${b.published?'Published':'Draft'}</span></td>
+        <td style="font-size:13px;color:#607D8B;">${b.created}</td>
+      </tr>`).join('');
+  }
+
+  // Recent vacancies table
+  const vt = document.getElementById('vac-table');
+  if (vacancies.length) {
+    vt.innerHTML = vacancies.slice(0,5).map(v => `
+      <tr>
+        <td><a href="vacancies.html?edit=${v.id}" style="color:#0A4D68;font-weight:700;text-decoration:none;">${v.title.substring(0,28)}...</a></td>
+        <td><span class="badge blue">${v.type}</span></td>
+        <td><span class="badge ${v.active?'green':'gray'}">${v.active?'Active':'Inactive'}</span></td>
+      </tr>`).join('');
+  }
+</script>
+</body>
+</html>
